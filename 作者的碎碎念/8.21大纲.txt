@@ -1,0 +1,266 @@
+# 先整个基础版。让ds改两个值班点的版本，指定输入信息。找个人排满的周，搞到大家的学号或随便找点人，下载课表。
+
+# 1。需求清单
+# 数据文件有爬虫爬出来的html文件，预处理文件1，预处理文件2，帮助信息文件
+# 预处理1是许多字典、周序号、修改记录组成。每个字典包括4个数据，代表有无课的01数组，学号，最大次数，最小次数
+# 预处理2是算法部分自动生成的，每节课时没课的同学列表，方便我开发检查用，后面考虑不保存该临时文件
+# py应该不用考虑不同平台的换行字符问题吧
+# 算法程序里循环读到设立好的文件结束符后，再读的是同学数量和周的序号。同学数量值与算法程序读的次数比对，不同就报错，防一手
+# 最后还有此输入文件的生成、修改时间，这个不让算法程序读
+# md忘记有两个值班点了！！！！！！还有他们不会想一人同时值两边吧
+# 算法程序，万一结果很多，来个随机输出功能吧
+# 后期都有课，不可能全部时间有人值，目前算法程序没结果时不会输出，到时候搞个保存最佳表好了
+# 研究一下git仓库
+# 后期可以补sql、前端
+#
+
+# 2。业务系统具体程序思路。。。要不把算法和爬虫也整合到业务系统里
+# 括号里的进阶功能可以先不写
+# 业务0帮助。打开本地的帮助信息文件。
+# 业务系统的操作流程，先用哪个业务再哪个等等
+# 我的联系方式，版本号和版本时间。程序由哪个py版本开发，不同平台和版本可能不支持。
+# 程序相关的文件简介，文件名和它是哪个业务创建的。
+# 每个业务介绍，比如爬虫以外的业务不止组织能用，我给出爬虫业务的情况让他们自己写爬虫，然后文件名改成符合规范的，放在对应目录，就可以用其他业务了
+# 以及开发者工具，业务101这样的错误代码
+# 业务1爬虫
+# 业务2初始化，新建或打开预处理1文件。
+# 根据爬的提取字典信息，把源文件的隐私信息替换，让ai写找出替换信息的代码
+# 输入该周序号，找同名文件，有就打开，没就调用爬好的html文件
+# 主要考虑到一次可能没修改完，需要保存了下次继续改
+# 业务3请假功能（单人单课）。
+# 输入学号，输入课次序号1-20，输入有无时间0或1。判断和原来是否相同，同则提示他检查是否输错
+# 业务4最大值班次数修正（单人）。
+# 输入学号，输入数值，
+# （输入原因序号，1上周值得多，2其他，输2则再输中文理由。记录加在文档末尾。）
+# 业务101手动设置最大最小值班次数默认值。
+# 这得考虑实际情况。首先我不想开这个功能，我想用程序算40除人数。
+# 但先得40-业务4设定的，还得检查，不然修正太多，其他人全最大也不够40了。要么程序没结果，要么手动改最大次数
+# 业务n-1保存为。（如果是新建文件，添加字典部分结束字符串，添加。。。）保存代码。
+# 业务n退出程序。检查到没同名文件就提示没保存，忘存请走一波业务n-1，存了请联系我改bug，
+#
+
+
+# 算法部分。
+# 深度优先搜索。像探索一个树结构，“一条路走到黑，然后再回头。回溯就是在判断，决定回头
+# ds提问（忘记有俩值班点了，记得让ds改。。。
+# 有不超过50名同学。
+# 会给出每个同学的一周的课表信息，其中一周有5天，每天最多有四节课，数字0代表没课，数字1代表有课。
+# 每个同学没课的时候可以进行“值班”。
+# 还会给出每个同学每周最多、最少的值班次数，这两个值都是整数，大于等于0且小于等于3。还会给出每个同学的学号。
+# 要求一周中的每一节课都有同学值班。
+# 请你用python帮我编写一个程序，输出一个5行6列的值班表并以txt格式保存到指定目录。
+# 值班表的第一行第一列是“ ”，第一行其他列表示周几，第一列的其他行表示第几节课。
+# 注意，可能有多个满足条件的值班表，也可能不存在满足条件的值班表。
+# 如果有多个则输出全部的值班表并保存，如果不存在则不需要保存。
+
+# 方法思路
+# 输入解析：从输入文件中读取同学的数量，每个同学的学号、最小和最大值班次数，以及一周的课表。
+# 预处理：为每个时间段（5天×4节课）预处理可值班的同学列表，即在该时间段没有课的同学。
+# 回溯搜索：使用深度优先搜索（DFS）来分配每个时间段的值班同学。在搜索过程中，应用剪枝条件来确保不会违反约束条件：
+# 每个同学的值班次数不能超过其最大值班次数。
+# 剩余时间段必须足够满足所有同学的最小值班次数需求。
+# 解的输出：对于每个找到的解，生成一个5行6列的值班表，并将结果保存到指定的输出目录中。如果没有解，则不输出任何文件。
+
+# if __name__ == '__main__':
+#     main()
+# # Python中常见用法，用于判断当前脚本是作为主程序运行还是被导入为模块。
+# #  当Python解释器读取一个源文件时，它会执行其中的所有代码。在执行代码之前，它会定义一些特殊的变量，例如__name__。
+# #  如果该模块是主程序（也就是直接运行的脚本），那么__name__的值将被设置为"__main__"。由解释器自动改
+# #  如果该模块被导入到其他模块中，那么__name__的值将是模块的名字（即文件名，不包含.py扩展名）。
+
+
+# 双值班点修改版。同一时间要有两个没课的同学值班
+import os
+import sys
+from itertools import combinations
+
+def main():
+    # 检查给过来的命令行参数的数量是否小于3（即脚本名加上两个参数）。如果少于3个，则打印使用说明并退出。
+    if len(sys.argv) < 3:
+        print("Usage: python duty.py <input_file> <output_dir>")
+        return
+    # sys.argv是一个列表，包含了命令行传递给脚本的参数。
+    # - `sys.argv[0]` 是脚本的名称（例如：duty.py）。
+    # - `sys.argv[1]输入文件路径。
+    # - `sys.argv[2]输出目录路径。
+
+    input_file = sys.argv[1]
+    output_dir = sys.argv[2]
+
+    if not os.path.exists(output_dir):
+        os.makedirs(output_dir)
+
+    students = []
+    with open(input_file, 'r', encoding='utf-8') as f:
+        try:
+            n = int(f.readline().strip())
+            # strip去除字符串首尾字符，默认空字符
+            # 人数。我准备人数固定不变，请假离开等人全改有课
+            for i in range(n):
+                line = f.readline().split()
+                # split默认按空字符分割
+                if len(line) < 3:
+                    continue
+                # continue应该是跳过这一行，可能是考虑到空行
+                id = line[0]
+                min_duty = int(line[1])
+                max_duty = int(line[2])
+                schedule = []
+                # 课表在人的信息的下5行，对应5天
+                for day in range(5):
+                    line = f.readline().split()
+                    # 一天4课，4个数字，不够就当这一天全是0
+                    # 问ai，他说01填充成0100。但我看这代码不行啊。它改了
+                    # if len(line) < 4:
+                    #     lessons = [0] * 4
+                    # else:
+                    #     lessons = [int(x) for x in line]
+                    if len(line) < 4:
+                    # 保留已有的数据，并用0填充到4个元素
+                        lessons = [int(x) for x in line]  # 先转换已有的数据
+                        lessons.extend([0] * (4 - len(line)))  # 用0填充剩余位置
+                    else:
+                        lessons = [int(x) for x in line[:4]]  # 只取前4个元素，忽略多余的
+                    schedule.append(lessons)
+                students.append({'id': id, 'min_duty': min_duty, 'max_duty': max_duty, 'schedule': schedule})
+        except Exception as e:
+            print("Error reading input file:", e)
+            return
+根据后面的预处理，我的输入文件不需要强行改成这样
+用i%和i/可以解决给用户显示周几还有课的需求
+
+    # 预处理每个时间段的可用同学
+    available = [[] for _ in range(20)]
+    for day in range(5):
+        for lesson in range(4):
+            idx = day * 4 + lesson
+            for student_idx, student in enumerate(students):
+                if student['schedule'][day][lesson] == 0:
+                    available[idx].append(student_idx)
+不需要两层，我的shedule直接就是一层
+
+    # 检查每个时间段是否有足够的可用同学
+    for idx in range(20):
+        if len(available[idx]) < 2:
+            print(f"No solution because not enough available students for time slot {idx}")
+            return
+8.24改到这了
+    # 预先计算每个同学在每个时间段的可用性矩阵
+    availability_matrix = []
+    for student in students:
+        avail = []
+        for day in range(5):
+            for lesson in range(4):
+                if student['schedule'][day][lesson] == 0:
+                    avail.append(True)
+                else:
+                    avail.append(False)
+        availability_matrix.append(avail)
+
+    assignment = [None] * 20  # 每个时间段分配两名同学
+    counts = [0] * len(students)
+    solutions = []
+
+    def dfs(index):
+        if index == 20:
+            solutions.append(assignment[:])
+            return
+
+        # 获取当前时间段的所有可能同学组合
+        avail_list = available[index]
+        possible_pairs = list(combinations(avail_list, 2))
+
+        for pair in possible_pairs:
+            s1, s2 = pair
+            # 检查这两个同学是否还可以值班
+            if counts[s1] < students[s1]['max_duty'] and counts[s2] < students[s2]['max_duty']:
+                # 分配这两位同学
+                assignment[index] = pair
+                counts[s1] += 1
+                counts[s2] += 1
+
+                # 检查剩余时间段是否足够满足所有同学的最小值班次数
+                R = 19 - index  # 剩余时间段数
+                total_required = 0
+                valid = True
+
+                # 检查每个同学是否都能满足最小值班要求
+                for k, student in enumerate(students):
+                    # 计算同学k在剩余时间段还能值班的次数
+                    avail_count = 0
+                    for t in range(index + 1, 20):
+                        if availability_matrix[k][t]:
+                            avail_count += 1
+
+                    # 同学k最多还能值班的次数
+                    cap = min(avail_count, student['max_duty'] - counts[k])
+                    # 同学k还需要值班的次数
+                    required = max(0, student['min_duty'] - counts[k])
+
+                    if required > cap:
+                        valid = False
+                        break
+
+                    total_required += required
+
+                # 检查总需求是否超过剩余值班机会
+                if valid and total_required <= 2 * R:
+                    dfs(index + 1)
+
+                # 回溯
+                counts[s1] -= 1
+                counts[s2] -= 1
+                assignment[index] = None
+
+    dfs(0)
+
+    if len(solutions) == 0:
+        print("No solution found.")
+        return
+
+    day_names = ["周一", "周二", "周三", "周四", "周五"]
+    lesson_names = ["第一节", "第二节", "第三节", "第四节"]
+
+    for sol_idx, sol in enumerate(solutions):
+        # 创建两个值班表，每个值班点一个
+        table1 = [['' for _ in range(6)] for _ in range(5)]
+        table2 = [['' for _ in range(6)] for _ in range(5)]
+
+        # 设置表头
+        table1[0][0] = '值班点1'
+        table2[0][0] = '值班点2'
+
+        for col in range(1, 6):
+            table1[0][col] = day_names[col-1]
+            table2[0][col] = day_names[col-1]
+
+        for row in range(1, 5):
+            table1[row][0] = lesson_names[row-1]
+            table2[row][0] = lesson_names[row-1]
+
+        # 填充值班表
+        for day in range(5):
+            for lesson in range(4):
+                time_index = day * 4 + lesson
+                student_idx1, student_idx2 = sol[time_index]
+                student_id1 = students[student_idx1]['id']
+                student_id2 = students[student_idx2]['id']
+
+                table1[lesson+1][day+1] = student_id1
+                table2[lesson+1][day+1] = student_id2
+
+        # 保存值班表到文件
+        output_file = os.path.join(output_dir, f'solution_{sol_idx+1}.txt')
+        with open(output_file, 'w', encoding='utf-8') as f:
+            f.write("值班点1:\n")
+            for row in table1:
+                line = '\t'.join(str(cell) for cell in row)
+                f.write(line + '\n')
+
+            f.write("\n值班点2:\n")
+            for row in table2:
+                line = '\t'.join(str(cell) for cell in row)
+                f.write(line + '\n')
+
+if __name__ == '__main__':
+    main()
