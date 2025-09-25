@@ -1,0 +1,118 @@
+2.
+第6层，dfs5，每个组合需要半小时10:27-11:06-11:44
+c23 2*c28 2*c16 2*c7 2*c16 2*c11 2=253*378*120*21*120*55=795,292,344,000。千万年
+ai推荐其他工具，几小时而不是几年。尝试谷歌的ortools，250106一下子就出结果了
+整合到afl文件里了
+
+1.
+已经完成了核心算法，但运行时间太长
+让deepseek给我优化算法函数里的dfs函数
+
+我可以看到您的代码是一个深度优先搜索算法，用于解决排班问题。以下是优化建议：
+
+预计算学生索引映射：使用字典存储学生名字到索引的映射，避免每次循环查找学生信息
+预计算剩余可用时间段：提前计算每个学生在剩余时间段的可用次数，避免在DFS内部进行重复计算。
+    这个很有道理。我一开始以为不能预计算，因为受已值班次数动态影响，后来想起来不是这样，
+                        # 同学k最多还能值班的次数
+                        cap = min(remaining_avail[k][index+1], student2['max_duty'] - student2['done'])
+
+减少循环次数：将学生循环从O(n)优化为O(1)的索引访问。
+    没理解
+使用局部变量：将学生对象存储在局部变量中，减少属性查找时间。
+减少不必要的打印：虽然保留了调试打印，但在生产环境中可以移除这些打印语句以进一步提高性能。
+
+除了循环次数，其他都改了
+def optimized_dfs(students, available, availability_matrix, solutions):
+    # 预计算学生名字到索引的映射
+    name_to_index = {student['name']: idx for idx, student in enumerate(students)}
+    n_students = len(students)
+
+    # 预计算每个学生在剩余时间段的可用次数
+    # 创建一个二维数组，remaining_avail[i][j]表示学生i从时间段j到结束的可用时间段数
+    remaining_avail = [[0] * 21 for _ in range(n_students)]
+    for i in range(n_students):
+        count = 0
+        for j in range(19, -1, -1):
+            if availability_matrix[i][j]:
+                count += 1
+            remaining_avail[i][j] = count
+
+    assignment = [None] * 20
+
+    def dfs(index):
+        if index < 7:
+            print(time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time())))
+            print(f"1.dfs-{index}正在启动")
+
+        if index == 20:
+            solutions.append(assignment[:])
+            return
+
+        # 获取当前时间段的所有可能同学组合
+        avail_list = available[index]
+        possible_pairs = list(combinations(avail_list, 2))
+
+        for pair in possible_pairs:
+            s1, s2 = pair
+
+            # 使用预计算的映射获取学生索引
+            s1_idx = name_to_index[s1]
+            s2_idx = name_to_index[s2]
+
+            student_s1 = students[s1_idx]
+            student_s2 = students[s2_idx]
+
+            # 检查这两个同学是否还可以值班
+            if student_s1['done'] < student_s1['max_duty'] and student_s2['done'] < student_s2['max_duty']:
+                # 分配这两位同学
+                assignment[index] = pair
+                student_s1['done'] += 1
+                student_s2['done'] += 1
+
+                if index < 7:
+                    print(time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time())))
+                    print(f"2.当前分配{assignment}")
+
+                # 检查剩余时间段是否足够满足所有同学的最小值班次数
+                R = 19 - index  # 剩余时间段数
+                total_required = 0
+                valid = True
+
+                # 使用预计算的剩余可用次数
+                for k in range(n_students):
+                    student2 = students[k]
+
+                    # 同学k最多还能值班的次数
+                    cap = min(remaining_avail[k][index+1], student2['max_duty'] - student2['done'])
+                    # 同学k还需要值班的次数
+                    required = max(0, student2['min_duty'] - student2['done'])
+
+                    if required > cap:
+                        valid = False
+                        break
+
+                    total_required += required
+
+                # 检查总需求是否超过剩余值班机会
+                if valid and total_required <= 2 * R:
+                    if index < 7:
+                        print(time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time())))
+                        print(f"3.即将从dfs{index}进入下一层dfs{index+1}")
+                    dfs(index + 1)
+                    if index < 7:
+                        print(time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time())))
+                        print(f"4.dfs{index+1}已返回上一层")
+
+                # 回溯
+                student_s1['done'] -= 1
+                student_s2['done'] -= 1
+                assignment[index] = None
+
+                if index < 7:
+                    print(f"回溯后{assignment}")
+
+        if index < 7:
+            print(time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time())))
+            print("5.本dfs顺序执行完毕")
+
+    dfs(0)
